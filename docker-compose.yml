@@ -1,0 +1,19 @@
+services:
+  vidmax:
+    build:
+      context: .
+    image: vidmax:local
+    container_name: vidmax
+    ports:
+      - "${VIDMAX_HTTP_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      VIDMAX_STORAGE_DIR: /app/storage
+      VIDMAX_DATABASE_URL: "sqlite:////app/storage/vidmax.db"
+    volumes:
+      - vidmax-data:/app/storage
+    restart: unless-stopped
+
+volumes:
+  vidmax-data:

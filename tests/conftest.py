@@ -10,11 +10,17 @@ from app.config import Settings
 from app.core.urls import URLGuard
 from app.main import create_app
 from app.processing.base import Operation, ProcessingAdapter, ProcessingRequest, ProcessingResult
-from app.providers.acquisition import PytubefixAcquisitionAdapter
+from app.processing.streams import StreamCandidate
+from app.providers.acquisition import (
+    PytubefixAcquisitionAdapter,
+    StreamAcquisitionAdapter,
+    StreamAcquisitionResult,
+)
 from app.providers.facebook import FacebookProvider, facebook_capabilities
 from app.providers.metadata import NoopInspector
 from app.providers.registry import ProviderRegistry
 from app.providers.youtube import YouTubeProvider, youtube_capabilities
+from app.providers.ytdlp import YtDlpAcquisitionAdapter
 
 
 class FakeInspector:
@@ -43,6 +49,67 @@ class FakeProcessingAdapter(ProcessingAdapter):
             output_path=output,
             output_name=output.name,
             bytes_written=output.stat().st_size,
+        )
+
+
+class FakeSingleFileAcquisitionAdapter(StreamAcquisitionAdapter):
+    name = "fake_single_file"
+    enabled = True
+    operation = "convert"
+
+    async def list_candidates(self, url: str) -> list[StreamCandidate]:
+        return [
+            StreamCandidate(
+                "hd",
+                "video",
+                "mp4",
+                "h264",
+                1280,
+                720,
+                2000,
+                30,
+                label="720p H264",
+                has_audio=True,
+            )
+        ]
+
+    async def download_candidate(
+        self,
+        candidate: StreamCandidate,
+        destination: Path,
+        *,
+        url: str | None = None,
+    ) -> Path:
+        destination.write_bytes(b"facebook-stream-bytes")
+        return destination
+
+    async def acquire(
+        self,
+        url: str,
+        guard: URLGuard,
+        allowed_hosts: frozenset[str],
+        quality: str | None,
+        destination_factory,
+        *,
+        format_id: str | None = None,
+    ) -> StreamAcquisitionResult:
+        guard.validate_candidate(url, allowed_hosts)
+        candidates = await self.list_candidates(url)
+        candidate = candidates[0]
+        if format_id is not None:
+            candidate = next(
+                (item for item in candidates if item.identifier == format_id), candidates[0]
+            )
+        path = await self.download_candidate(
+            candidate,
+            destination_factory("video", candidate.container),
+            url=url,
+        )
+        return StreamAcquisitionResult(
+            inputs=(path,),
+            roles=("video",),
+            cleanup_paths=(path,),
+            operation=self.operation,
         )
 
 
@@ -77,6 +144,8 @@ def make_registry(guard: URLGuard):
         facebook_token: bool = True,
         youtube_download: bool = False,
         youtube_acquisition: PytubefixAcquisitionAdapter | None = None,
+        facebook_download: bool = False,
+        facebook_acquisition: StreamAcquisitionAdapter | None = None,
     ) -> ProviderRegistry:
         acquisition = youtube_acquisition or PytubefixAcquisitionAdapter(enabled=youtube_download)
         youtube = YouTubeProvider(
@@ -93,10 +162,18 @@ def make_registry(guard: URLGuard):
             if facebook_token
             else NoopInspector("Facebook metadata inspection is not configured")
         )
+        fb_acquisition = facebook_acquisition or YtDlpAcquisitionAdapter(
+            enabled=facebook_download
+        )
         facebook = FacebookProvider(
             guard,
             facebook_inspector,
-            facebook_capabilities(metadata_enabled=True, oauth_configured=facebook_token),
+            facebook_capabilities(
+                metadata_enabled=True,
+                oauth_configured=facebook_token,
+                download_enabled=facebook_download,
+            ),
+            acquisition=fb_acquisition if facebook_download or facebook_acquisition else None,
         )
         return ProviderRegistry(guard, [youtube, facebook])
 

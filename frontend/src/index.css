@@ -27,15 +27,29 @@ html {
 body {
   margin: 0;
   min-width: 320px;
+  overflow-x: hidden;
   background-color: var(--color-ink);
   color: var(--color-copy);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,
 input {
   font: inherit;
+}
+
+button,
+a,
+label {
+  touch-action: manipulation;
+}
+
+@media (max-width: 640px) {
+  input {
+    font-size: 16px;
+  }
 }
 
 :focus-visible {

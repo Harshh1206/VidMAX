@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import router as v1_router
 from app.api.v1.uploads import router as uploads_router
@@ -23,6 +24,7 @@ from app.providers.facebook import FacebookProvider, facebook_capabilities
 from app.providers.metadata import HttpJsonInspector, NoopInspector
 from app.providers.registry import ProviderRegistry
 from app.providers.youtube import YouTubeProvider, youtube_capabilities
+from app.providers.ytdlp import YtDlpAcquisitionAdapter
 from app.schemas.common import ErrorResponse
 from app.services.acquisition import AuthorizedDownloadService
 from app.services.cleanup import CleanupService
@@ -60,6 +62,11 @@ def build_default_registry(settings: Settings, client: httpx.AsyncClient) -> Pro
         download_timeout_seconds=settings.youtube_download_timeout_seconds,
         download_max_retries=settings.youtube_download_max_retries,
     )
+    facebook_acquisition = YtDlpAcquisitionAdapter(
+        enabled=settings.enable_facebook_ytdlp_download,
+        download_timeout_seconds=settings.facebook_download_timeout_seconds,
+        max_download_bytes=settings.facebook_download_max_bytes,
+    )
     providers: list[PlatformProvider] = [
         YouTubeProvider(
             guard,
@@ -76,7 +83,9 @@ def build_default_registry(settings: Settings, client: httpx.AsyncClient) -> Pro
             facebook_capabilities(
                 metadata_enabled=settings.enable_metadata_inspection,
                 oauth_configured=bool(token),
+                download_enabled=settings.enable_facebook_ytdlp_download,
             ),
+            acquisition=facebook_acquisition,
         ),
     ]
     return ProviderRegistry(guard, providers)
@@ -171,6 +180,10 @@ def create_app(
     app.include_router(v1_router)
     if resolved_settings.enable_local_uploads:
         app.include_router(uploads_router, prefix="/api/v1")
+
+    frontend_dist_dir = resolved_settings.frontend_dist_dir
+    if frontend_dist_dir is not None and frontend_dist_dir.is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dist_dir, html=True), name="frontend")
 
     app.add_exception_handler(APIError, _api_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_error_handler)

@@ -70,7 +70,9 @@ export function savingMessage(platform: Platform, status: CapabilityStatus): str
   const name = platformLabel(platform)
   switch (status) {
     case 'available':
-      return `${name} videos can be saved on this server.`
+      return platform === 'facebook'
+        ? `${name} public videos can be saved on this server. Private or login-only videos will fail.`
+        : `${name} videos can be saved on this server.`
     case 'configured_unverified':
       return `Saving from ${name} is set up, but hasn’t been verified yet.`
     case 'not_configured':

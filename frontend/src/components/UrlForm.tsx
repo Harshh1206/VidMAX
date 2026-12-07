@@ -27,7 +27,7 @@ export function UrlForm({ value, loading, error, onChange, onSubmit }: UrlFormPr
 
   return (
     <form
-      className="mt-8"
+      className="mt-6 sm:mt-8"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
@@ -53,10 +53,10 @@ export function UrlForm({ value, loading, error, onChange, onSubmit }: UrlFormPr
               onChange(event.target.value)
               setPasteError(null)
             }}
-            placeholder="https://www.youtube.com/watch?v=…"
+            placeholder="https://www.youtube.com/watch?v=… or facebook.com/watch?v=…"
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'url-error url-hint' : 'url-hint'}
-            className="h-14 w-full min-w-0 rounded-xl border border-hairline bg-panel-raised/70 py-3 pl-4 pr-12 text-[15px] text-copy placeholder:text-muted/60 transition-colors hover:border-muted/50 focus:border-accent focus:bg-panel-raised focus:outline-none focus-visible:outline-none"
+            className="h-14 w-full min-w-0 rounded-xl border border-hairline bg-panel-raised/70 py-3 pl-4 pr-12 text-base text-copy placeholder:text-muted/60 transition-colors hover:border-muted/50 focus:border-accent focus:bg-panel-raised focus:outline-none focus-visible:outline-none sm:text-[15px]"
           />
           {value.length > 0 && (
             <button
@@ -84,7 +84,7 @@ export function UrlForm({ value, loading, error, onChange, onSubmit }: UrlFormPr
           <button
             type="submit"
             disabled={loading || value.trim().length === 0}
-            className="inline-flex h-14 min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:bg-hairline disabled:text-muted sm:flex-none"
+            className="inline-flex h-14 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-[15px] font-semibold text-ink transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:bg-hairline disabled:text-muted sm:min-w-[9.5rem] sm:flex-none sm:px-5"
           >
             {loading ? (
               <>
@@ -102,7 +102,7 @@ export function UrlForm({ value, loading, error, onChange, onSubmit }: UrlFormPr
       </div>
 
       <p id="url-hint" className="mt-3 text-xs leading-5 text-muted/75">
-        YouTube and Facebook links only for now.
+        YouTube and public Facebook video links only for now.
       </p>
       {error && (
         <p id="url-error" role="alert" className="mt-3 text-sm leading-6 text-bad">

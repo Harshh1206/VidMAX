@@ -19,6 +19,7 @@ class StreamCandidate:
     fps: float | None = None
     filesize_bytes: int | None = None
     label: str | None = None
+    has_audio: bool = False
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,17 @@ def _video_score(candidate: StreamCandidate, prefer_mp4: bool) -> tuple[int, int
         int(candidate.fps or 0),
         candidate.bitrate_kbps or 0,
     )
+
+
+def select_audio(
+    candidates: list[StreamCandidate],
+    *,
+    prefer_mp4: bool = True,
+) -> StreamCandidate:
+    audios = [candidate for candidate in candidates if candidate.kind == "audio"]
+    if not audios:
+        raise ProcessingError("No audio stream is available")
+    return max(audios, key=lambda item: _audio_score(item, prefer_mp4))
 
 
 def _audio_score(candidate: StreamCandidate, prefer_mp4: bool) -> tuple[int, int, int]:

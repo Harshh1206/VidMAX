@@ -51,7 +51,13 @@ class MediaProcessingService:
         if request.operation is Operation.CONVERT and len(request.inputs) == 1:
             info = await self.inspector.probe(request.inputs[0])
             expect_video = request.expect_video and bool(info.video_streams)
-            return replace(request, expect_audio=bool(info.audio_streams), expect_video=expect_video)
+            stream_copy = _can_stream_copy(request.target_format, info)
+            return replace(
+                request,
+                expect_audio=bool(info.audio_streams),
+                expect_video=expect_video,
+                stream_copy=stream_copy,
+            )
         if request.operation is not Operation.AV_MERGE:
             return request
         if len(request.inputs) != 2:
@@ -83,3 +89,14 @@ def _codec_plan(info: MediaInfo, kind: str, compatible: frozenset[str], allow_re
     if not allow_reencode:
         raise MediaValidationError(f"{kind.capitalize()} stream codec is not MP4-compatible")
     return "libx264" if kind == "video" else "aac"
+
+
+def _can_stream_copy(target_format: str, info: MediaInfo) -> bool:
+    if target_format != "mp4" or not info.video_streams:
+        return False
+    video_codec = (info.video_streams[0].codec_name or "").lower()
+    if video_codec not in _MP4_VIDEO_CODECS:
+        return False
+    return all(
+        (stream.codec_name or "").lower() in _MP4_AUDIO_CODECS for stream in info.audio_streams
+    )

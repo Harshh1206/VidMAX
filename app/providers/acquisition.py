@@ -13,7 +13,7 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.core.urls import URLGuard
-from app.processing.streams import StreamCandidate, select_streams
+from app.processing.streams import StreamCandidate, select_audio, select_streams
 
 _LOGGER = get_logger(__name__)
 DestinationFactory = Callable[[str, str], Path]
@@ -21,14 +21,16 @@ DestinationFactory = Callable[[str, str], Path]
 
 @dataclass(frozen=True)
 class StreamAcquisitionResult:
-    inputs: tuple[Path, Path]
-    roles: tuple[str, str]
+    inputs: tuple[Path, ...]
+    roles: tuple[str, ...]
     cleanup_paths: tuple[Path, ...]
+    operation: str = "merge_av"
 
 
 class StreamAcquisitionAdapter(ABC):
     name = "abstract"
     enabled = False
+    operation = "merge_av"
 
     @abstractmethod
     async def list_candidates(self, url: str) -> list[StreamCandidate]:
@@ -85,6 +87,34 @@ class StreamAcquisitionAdapter(ABC):
             inputs=(video_path, audio_path),
             roles=("video", "audio"),
             cleanup_paths=(video_path, audio_path),
+            operation=self.operation,
+        )
+
+    async def acquire_audio(
+        self,
+        url: str,
+        guard: URLGuard,
+        allowed_hosts: frozenset[str],
+        destination_factory: DestinationFactory,
+    ) -> StreamAcquisitionResult:
+        if not self.enabled:
+            raise DownloadNotAuthorizedError()
+        guard.validate_candidate(url, allowed_hosts)
+        audio = select_audio(await self.list_candidates(url))
+        audio_path = await self.download_candidate(
+            audio,
+            destination_factory("audio", audio.container),
+            url=url,
+        )
+        _LOGGER.info(
+            "Acquired audio stream",
+            extra={"adapter": self.name, "audio_id": audio.identifier},
+        )
+        return StreamAcquisitionResult(
+            inputs=(audio_path,),
+            roles=("audio",),
+            cleanup_paths=(audio_path,),
+            operation="convert",
         )
 
 

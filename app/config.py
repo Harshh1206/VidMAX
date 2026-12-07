@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./vidmax.db"
     storage_dir: Path = Path("./storage")
+    frontend_dist_dir: Path | None = None
 
     max_upload_bytes: int = Field(default=100 * 1024 * 1024, gt=0)
     max_output_bytes: int = Field(default=500 * 1024 * 1024, gt=0)
@@ -35,6 +36,9 @@ class Settings(BaseSettings):
     enable_youtube_pytubefix_download: bool = False
     youtube_download_timeout_seconds: int = Field(default=60, gt=0)
     youtube_download_max_retries: int = Field(default=2, ge=0, le=5)
+    enable_facebook_ytdlp_download: bool = False
+    facebook_download_timeout_seconds: int = Field(default=120, gt=0)
+    facebook_download_max_bytes: int = Field(default=500 * 1024 * 1024, gt=0)
     enable_metadata_inspection: bool = True
     enable_facebook_metadata: bool = False
     facebook_access_token: SecretStr | None = None
@@ -50,6 +54,13 @@ class Settings(BaseSettings):
     def coerce_storage_dir(cls, value: object) -> object:
         if isinstance(value, str):
             return Path(value)
+        return value
+
+    @field_validator("frontend_dist_dir", mode="before")
+    @classmethod
+    def coerce_frontend_dist_dir(cls, value: object) -> object:
+        if isinstance(value, str):
+            return Path(value) if value.strip() else None
         return value
 
 

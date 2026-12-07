@@ -149,6 +149,36 @@ async def test_b_convert_webm_to_mp4_and_validate(media_tools, tmp_path: Path) -
     assert 0.5 < info.duration_seconds < 2.0
 
 
+async def test_b2_convert_audio_to_mp3_and_validate(media_tools, tmp_path: Path) -> None:
+    ffmpeg, ffprobe = media_tools
+    source = tmp_path / "source.m4a"
+    _audio(source, ffmpeg)
+    validator = _validator(ffprobe)
+    service = MediaProcessingService(LocalFFmpegAdapter(ffmpeg_path=ffmpeg), validator)
+    request = ProcessingRequest(
+        job_id="mp3-convert-test",
+        operation=Operation.CONVERT,
+        inputs=(source,),
+        output_dir=tmp_path / "mp3",
+        target_format="mp3",
+        timeout_seconds=60,
+        max_output_bytes=16 * 1024 * 1024,
+    )
+
+    result = await service.process(request)
+    info = await validator.validate_output(
+        result.output_path,
+        expected_format="mp3",
+        expect_audio=True,
+        expect_video=False,
+    )
+
+    assert result.output_path.suffix == ".mp3"
+    assert not info.video_streams
+    assert info.audio_streams[0].codec_name == "mp3"
+    assert 0.5 < info.duration_seconds < 2.0
+
+
 def test_c_end_to_end_separate_stream_upload(make_real_app, media_tools, tmp_path: Path) -> None:
     ffmpeg, _ = media_tools
     video = tmp_path / "video.mp4"

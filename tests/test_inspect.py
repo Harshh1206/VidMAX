@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from tests.conftest import FakeSingleFileAcquisitionAdapter
 from tests.test_downloads import FakeFormatAdapter
 
 
@@ -47,6 +48,27 @@ def test_inspect_facebook(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json()["platform"] == "facebook"
     assert response.json()["video_id"] == "123456789"
+
+
+def test_inspect_facebook_exposes_formats_when_enabled(make_app, make_registry) -> None:
+    app = make_app(
+        registry=make_registry(
+            facebook_download=True,
+            facebook_acquisition=FakeSingleFileAcquisitionAdapter(),
+        ),
+        enable_facebook_ytdlp_download=True,
+    )
+    with TestClient(app) as test_client:
+        response = test_client.post(
+            "/api/v1/inspect",
+            json={"url": "https://www.facebook.com/watch?v=123456789"},
+        )
+    payload = response.json()
+    assert response.status_code == 200
+    assert payload["downloadable"] is True
+    assert payload["download_capability_status"] == "available"
+    assert [item["id"] for item in payload["formats"]] == ["hd"]
+    assert payload["recommended_format_id"] == "hd"
 
 
 def test_inspect_rejects_malicious_url(client: TestClient) -> None:

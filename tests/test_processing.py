@@ -37,6 +37,23 @@ def test_convert_command_is_argv_based(tmp_path: Path) -> None:
     assert command[-1].endswith("mp4")
 
 
+def test_convert_command_can_stream_copy(tmp_path: Path) -> None:
+    request = make_request(tmp_path, stream_copy=True)
+    command = ADAPTER.build_convert_command(request)
+    assert command[command.index("-c:v") + 1] == "copy"
+    assert command[command.index("-c:a") + 1] == "copy"
+    assert "libx264" not in command
+
+
+def test_convert_command_encodes_mp3_at_320k(tmp_path: Path) -> None:
+    request = make_request(tmp_path, target_format="mp3")
+    command = ADAPTER.build_convert_command(request)
+    assert "-vn" in command
+    assert command[command.index("-c:a") + 1] == "libmp3lame"
+    assert command[command.index("-b:a") + 1] == "320k"
+    assert command[-1].endswith("mp3")
+
+
 def test_merge_command_uses_concat_demuxer(tmp_path: Path) -> None:
     request = make_request(
         tmp_path,

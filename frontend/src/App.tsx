@@ -24,6 +24,7 @@ export default function App() {
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [selectedFormatId, setSelectedFormatId] = useState<string | null>(null)
   const [authorizationConfirmed, setAuthorizationConfirmed] = useState(false)
+  const [targetFormat, setTargetFormat] = useState<'mp4' | 'mp3'>('mp4')
 
   const inspectController = useRef<AbortController | null>(null)
   const downloadController = useRef<AbortController | null>(null)
@@ -44,6 +45,7 @@ export default function App() {
     inspection.formats.length > 0
 
   const selectedFormat = inspection?.formats.find((format) => format.id === selectedFormatId) ?? null
+  const formatLabel = targetFormat === 'mp3' ? 'MP3 audio · 320 kbps' : (selectedFormat?.label ?? null)
 
   const handleInspect = async () => {
     const validationError = validateVideoUrl(url)
@@ -60,12 +62,12 @@ export default function App() {
 
     setInspecting(true)
     setInspectError(null)
-      setInspection(null)
-      setDownloadError(null)
-      setSelectedFormatId(null)
-      setAuthorizationConfirmed(false)
-      clearJob()
-
+    setInspection(null)
+    setDownloadError(null)
+    setSelectedFormatId(null)
+    setAuthorizationConfirmed(false)
+    setTargetFormat('mp4')
+    clearJob()
 
     try {
       const result = await vidmaxApi.inspectVideo(url.trim(), controller.signal)
@@ -82,7 +84,8 @@ export default function App() {
   }
 
   const handleStartDownload = async () => {
-    if (!inspection || !canSave || !selectedFormatId || !authorizationConfirmed) return
+    if (!inspection || !canSave || !authorizationConfirmed) return
+    if (targetFormat === 'mp4' && !selectedFormatId) return
 
     downloadController.current?.abort()
     const controller = new AbortController()
@@ -95,8 +98,8 @@ export default function App() {
       const created = await vidmaxApi.createDownload(
         {
           url: inspection.canonical_url,
-          format_id: selectedFormatId,
-          target_format: 'mp4',
+          ...(targetFormat === 'mp4' && selectedFormatId ? { format_id: selectedFormatId } : {}),
+          target_format: targetFormat,
           authorization: {
             authorized: true,
             basis: 'user_attestation',
@@ -125,6 +128,7 @@ export default function App() {
     setStarting(false)
     setSelectedFormatId(null)
     setAuthorizationConfirmed(false)
+    setTargetFormat('mp4')
     clearJob()
   }
 
@@ -134,15 +138,15 @@ export default function App() {
     <div className="min-h-dvh">
       <AppHeader health={health} healthError={healthError} />
 
-      <main className="mx-auto w-full max-w-6xl px-5 pb-16 pt-10 sm:px-8 sm:pt-14">
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-14">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 sm:pb-16 sm:pt-14">
+        <div className="grid items-start gap-8 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-14">
           <section className="min-w-0">
-            <h1 className="max-w-[13ch] text-[clamp(2.35rem,6.4vw,4.1rem)] font-semibold leading-[1.04] tracking-[-0.045em]">
+            <h1 className="max-w-[15ch] text-[clamp(2.1rem,9vw,4.1rem)] font-semibold leading-[1.05] tracking-[-0.045em] sm:max-w-[13ch]">
               Save videos. Keep them yours.
             </h1>
-            <p className="mt-5 max-w-[52ch] text-[15px] leading-7 text-muted sm:text-base">
-              Paste a YouTube or Facebook link. VidMax checks the link and shows what this server
-              can do. Files stay on this device when saving is available.
+            <p className="mt-4 max-w-[52ch] text-sm leading-6 text-muted sm:mt-5 sm:text-base sm:leading-7">
+              Paste a YouTube link or a public Facebook video. VidMax checks the link and shows what
+              this server can do. Files stay on this device when saving is available.
             </p>
 
             <UrlForm
@@ -155,36 +159,36 @@ export default function App() {
           </section>
 
           <section className="min-w-0">
-            <div className="overflow-hidden rounded-2xl border border-hairline bg-panel/70 p-3 sm:p-4">
+            <div className="overflow-hidden rounded-xl border border-hairline bg-panel/70 p-2.5 sm:rounded-2xl sm:p-4">
               <PreviewStage inspection={inspection} loading={inspecting} />
 
-              <div className="px-2 pb-2 pt-5 sm:px-3 sm:pb-3">
+              <div className="px-1.5 pb-1.5 pt-4 sm:px-3 sm:pb-3 sm:pt-5">
                 {inspection ? (
-                  <div key={inspectionKey} className="frame-arrive space-y-5">
+                  <div key={inspectionKey} className="frame-arrive space-y-4 sm:space-y-5">
                     <div className="flex justify-end">
                       <button
                         type="button"
                         onClick={handleReset}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-hairline/50 hover:text-copy"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-hairline/50 hover:text-copy sm:px-3"
                       >
                         <RotateCcw className="size-4" aria-hidden="true" />
                         Start over
                       </button>
                     </div>
 
-                    <InspectionDetails
-                      inspection={inspection}
-                      formatLabel={selectedFormat?.label ?? null}
-                    />
+                    <InspectionDetails inspection={inspection} formatLabel={formatLabel} />
                     <ProviderStatus inspection={inspection} health={health} />
                     <DownloadAction
+                      platform={inspection.platform}
                       canSave={canSave}
                       formats={inspection.formats}
                       selectedFormatId={selectedFormatId}
+                      targetFormat={targetFormat}
                       authorizationConfirmed={authorizationConfirmed}
                       starting={starting}
                       error={downloadError}
                       onSelectFormat={setSelectedFormatId}
+                      onTargetFormatChange={setTargetFormat}
                       onAuthorizationChange={setAuthorizationConfirmed}
                       onStart={() => void handleStartDownload()}
                     />

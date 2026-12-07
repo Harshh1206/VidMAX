@@ -26,6 +26,7 @@ class ProcessingRequest:
     video_codec: str = "copy"
     audio_codec: str = "copy"
     allow_reencode: bool = True
+    stream_copy: bool = False
 
 
 @dataclass(frozen=True)

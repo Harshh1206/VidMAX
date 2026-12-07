@@ -6,6 +6,7 @@ from app.core.logging import get_logger
 from app.processing.base import Operation, ProcessingAdapter, ProcessingRequest, ProcessingResult
 
 _AUDIO_CODECS = {"mp3": "libmp3lame", "m4a": "aac", "wav": "pcm_s16le"}
+_AUDIO_BITRATES = {"mp3": "320k"}
 _VIDEO_CODECS = {
     "mp4": ("libx264", "aac"),
     "mkv": ("libx264", "aac"),
@@ -40,7 +41,10 @@ class LocalFFmpegAdapter(ProcessingAdapter):
             raise UnsupportedOperationError("Conversion requires exactly one input file")
         output = self.output_path(request)
         command = self._base_command() + ["-i", str(request.inputs[0])]
-        command += self._codec_args(request.target_format)
+        if request.stream_copy and request.target_format == "mp4":
+            command += ["-c:v", "copy", "-c:a", "copy"]
+        else:
+            command += self._codec_args(request.target_format)
         command += self._duration_args(request)
         if request.target_format == "mp4":
             command += ["-movflags", "+faststart"]
@@ -173,7 +177,11 @@ class LocalFFmpegAdapter(ProcessingAdapter):
     @staticmethod
     def _codec_args(target_format: str) -> list[str]:
         if target_format in _AUDIO_CODECS:
-            return ["-vn", "-c:a", _AUDIO_CODECS[target_format]]
+            args = ["-vn", "-c:a", _AUDIO_CODECS[target_format]]
+            bitrate = _AUDIO_BITRATES.get(target_format)
+            if bitrate:
+                args += ["-b:a", bitrate]
+            return args
         video_codec, audio_codec = _VIDEO_CODECS[target_format]
         return ["-c:v", video_codec, "-c:a", audio_codec]
 

@@ -20,11 +20,11 @@ export function PreviewStage({ inspection, loading }: PreviewStageProps) {
   const duration = inspection ? formatDuration(inspection.duration_seconds) : null
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-frame border border-hairline/70 bg-ink">
-      <span className="pointer-events-none absolute left-3 top-3 size-5 border-l-2 border-t-2 border-accent/70" aria-hidden="true" />
-      <span className="pointer-events-none absolute right-3 top-3 size-5 border-r-2 border-t-2 border-accent/70" aria-hidden="true" />
-      <span className="pointer-events-none absolute bottom-3 left-3 size-5 border-b-2 border-l-2 border-accent/70" aria-hidden="true" />
-      <span className="pointer-events-none absolute bottom-3 right-3 size-5 border-b-2 border-r-2 border-accent/70" aria-hidden="true" />
+    <div className="relative aspect-video min-h-[170px] w-full overflow-hidden rounded-lg border border-hairline/70 bg-ink sm:min-h-0 sm:rounded-frame">
+      <span className="pointer-events-none absolute left-2.5 top-2.5 size-4 border-l-2 border-t-2 border-accent/70 sm:left-3 sm:top-3 sm:size-5" aria-hidden="true" />
+      <span className="pointer-events-none absolute right-2.5 top-2.5 size-4 border-r-2 border-t-2 border-accent/70 sm:right-3 sm:top-3 sm:size-5" aria-hidden="true" />
+      <span className="pointer-events-none absolute bottom-2.5 left-2.5 size-4 border-b-2 border-l-2 border-accent/70 sm:bottom-3 sm:left-3 sm:size-5" aria-hidden="true" />
+      <span className="pointer-events-none absolute bottom-2.5 right-2.5 size-4 border-b-2 border-r-2 border-accent/70 sm:bottom-3 sm:right-3 sm:size-5" aria-hidden="true" />
 
       {loading ? (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
@@ -46,8 +46,8 @@ export function PreviewStage({ inspection, loading }: PreviewStageProps) {
             onError={() => setImageFailed(true)}
             className="absolute inset-0 size-full object-cover"
           />
-          <div className="absolute inset-x-0 bottom-0 border-t border-hairline/60 bg-ink/92 px-4 py-3 sm:px-5">
-            <p className="line-clamp-2 break-words text-sm font-medium leading-5 text-copy">
+          <div className="absolute inset-x-0 bottom-0 border-t border-hairline/60 bg-ink/92 px-3 py-2.5 sm:px-5 sm:py-3">
+            <p className="line-clamp-2 break-words text-[13px] font-medium leading-5 text-copy sm:text-sm">
               {inspection.title ?? 'Video found'}
             </p>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">

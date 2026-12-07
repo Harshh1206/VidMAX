@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -22,6 +23,7 @@ class AuthorizedAcquisitionRequest:
     authorization: DownloadAuthorization
     quality: str | None = None
     format_id: str | None = None
+    target_format: str = "mp4"
 
 
 class AuthorizedDownloadService:
@@ -49,20 +51,25 @@ class AuthorizedDownloadService:
         adapter: StreamAcquisitionAdapter,
     ) -> DownloadJob:
         await self._authorize(request, adapter)
-        if request.format_id is not None:
+        target_format = request.target_format or "mp4"
+        if target_format not in {"mp4", "mp3"}:
+            raise InvalidFormatError()
+        format_id = None if target_format == "mp3" else request.format_id
+        if format_id is not None:
             formats = await adapter.list_formats(request.source_url)
-            if not any(item.identifier == request.format_id for item in formats):
+            if not any(item.identifier == format_id for item in formats):
                 raise InvalidFormatError()
 
         job_id = new_job_id()
         manifest = {
-            "operation": "merge_av",
-            "target_format": "mp4",
+            "operation": "convert" if target_format == "mp3" else getattr(adapter, "operation", "merge_av"),
+            "target_format": target_format,
             "source_platform": request.platform.value,
             "source_url": request.source_url,
-            "format_id": request.format_id,
+            "format_id": format_id,
             "quality": request.quality,
             "expect_audio": True,
+            "expect_video": target_format != "mp3",
             "inputs": [],
             "roles": [],
         }
@@ -89,19 +96,33 @@ class AuthorizedDownloadService:
 
             format_id = manifest.get("format_id")
             quality = manifest.get("quality")
-            acquired = await adapter.acquire(
-                source_url,
-                self.guard,
-                provider.allowed_hosts,
-                quality if isinstance(quality, str) else None,
-                lambda role, suffix: self.file_service.new_temp_path(job_id, f"{role}-{suffix}"),
-                format_id=format_id if isinstance(format_id, str) else None,
-            )
+            target_format = manifest.get("target_format")
+
+            def destination_factory(role: str, suffix: str) -> Path:
+                return self.file_service.new_temp_path(job_id, f"{role}-{suffix}")
+
+            if target_format == "mp3":
+                acquired = await adapter.acquire_audio(
+                    source_url,
+                    self.guard,
+                    provider.allowed_hosts,
+                    destination_factory,
+                )
+            else:
+                acquired = await adapter.acquire(
+                    source_url,
+                    self.guard,
+                    provider.allowed_hosts,
+                    quality if isinstance(quality, str) else None,
+                    destination_factory,
+                    format_id=format_id if isinstance(format_id, str) else None,
+                )
             manifest["inputs"] = [
                 {"path": self.file_service.relative_path(path), "role": role}
                 for path, role in zip(acquired.inputs, acquired.roles, strict=True)
             ]
             manifest["roles"] = list(acquired.roles)
+            manifest["operation"] = acquired.operation
             self.file_service.write_manifest(job_id, manifest)
         except APIError as exc:
             self._fail(job_id, exc.message)

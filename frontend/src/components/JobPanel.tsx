@@ -14,14 +14,14 @@ export function JobPanel({ job, fileUrl, pollingError }: JobPanelProps) {
   const Icon = inProgress ? LoaderCircle : failed ? TriangleAlert : CheckCircle2
 
   return (
-    <section className="border-t border-hairline pt-5" aria-live="polite">
-      <div className="flex items-start gap-3">
+    <section className="border-t border-hairline pt-4 sm:pt-5" aria-live="polite">
+      <div className="flex items-start gap-2.5 sm:gap-3">
         <Icon
           className={`mt-0.5 size-5 shrink-0 ${inProgress ? 'animate-spin text-accent-soft' : failed ? 'text-bad' : 'text-good'}`}
           aria-hidden="true"
         />
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-[-0.01em]">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] sm:text-base">
             {jobStatusLabel(job.status)}
           </h2>
           <p className="mt-1 break-words text-sm leading-6 text-muted">
@@ -29,7 +29,12 @@ export function JobPanel({ job, fileUrl, pollingError }: JobPanelProps) {
               ? 'VidMax is working on this job. You can leave this page open.'
               : job.status === 'completed'
                 ? job.file_name
-                  ? `Your file is ready: ${job.file_name}`
+                  ? (
+                      <>
+                        Your file is ready:{' '}
+                        <span className="break-all text-copy">{job.file_name}</span>
+                      </>
+                    )
                   : 'Your file is ready.'
                 : job.error_message || 'This job did not finish.'}
           </p>

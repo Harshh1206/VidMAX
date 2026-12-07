@@ -11,7 +11,8 @@ from app.providers.acquisition import PytubefixAcquisitionAdapter
 from app.providers.base import CapabilityStatus, DownloadAuthorization, ProviderCapabilities
 from app.providers.facebook import FacebookProvider, facebook_capabilities
 from app.providers.youtube import YouTubeProvider, youtube_capabilities
-from tests.conftest import FakeInspector
+from app.providers.ytdlp import YtDlpMetadata
+from tests.conftest import FakeInspector, FakeSingleFileAcquisitionAdapter
 
 GUARD = URLGuard()
 
@@ -30,6 +31,29 @@ def make_facebook() -> FacebookProvider:
         FakeInspector(),
         facebook_capabilities(metadata_enabled=True, oauth_configured=True),
     )
+
+
+def make_facebook_enabled() -> FacebookProvider:
+    return FacebookProvider(
+        GUARD,
+        FakeInspector(),
+        facebook_capabilities(
+            metadata_enabled=True,
+            oauth_configured=False,
+            download_enabled=True,
+        ),
+        acquisition=FakeSingleFileAcquisitionAdapter(),
+    )
+
+
+class FakeMetadataAcquisition(FakeSingleFileAcquisitionAdapter):
+    async def metadata(self, url: str) -> YtDlpMetadata:
+        return YtDlpMetadata(
+            title="yt-dlp title",
+            author="yt-dlp author",
+            thumbnail_url="https://scontent.example/thumb.jpg",
+            duration_seconds=12,
+        )
 
 
 @pytest.mark.parametrize(
@@ -84,6 +108,61 @@ def test_facebook_isolates_youtube_urls() -> None:
 def test_facebook_rejects_short_resource_id() -> None:
     with pytest.raises(InvalidURLError):
         make_facebook().validate_url("https://www.facebook.com/watch?v=123")
+
+
+def test_facebook_preserves_fb_watch_canonical_url() -> None:
+    normalized = make_facebook().validate_url("https://fb.watch/abcDEF123/")
+    assert normalized.resource_id == "abcDEF123"
+    assert normalized.url == "https://fb.watch/abcDEF123/"
+
+
+async def test_facebook_download_requires_capability_and_confirmation() -> None:
+    disabled = make_facebook()
+    with pytest.raises(DownloadNotAuthorizedError):
+        await disabled.authorize_download(
+            "https://www.facebook.com/watch?v=123456789",
+            DownloadAuthorization(authorized=True, basis="user_attestation"),
+        )
+
+    enabled = make_facebook_enabled()
+    assert enabled.capabilities().authorized_download.status is CapabilityStatus.AVAILABLE
+    with pytest.raises(DownloadNotAuthorizedError):
+        await enabled.authorize_download(
+            "https://www.facebook.com/watch?v=123456789",
+            DownloadAuthorization(authorized=False),
+        )
+    decision = await enabled.authorize_download(
+        "https://www.facebook.com/watch?v=123456789",
+        DownloadAuthorization(authorized=True, basis="user_attestation"),
+    )
+    assert decision.allowed is True
+    assert decision.adapter_name == "fake_single_file"
+
+
+async def test_facebook_list_formats_requires_enabled_adapter() -> None:
+    assert await make_facebook().list_formats("https://www.facebook.com/watch?v=123456789") == []
+    formats = await make_facebook_enabled().list_formats(
+        "https://www.facebook.com/watch?v=123456789"
+    )
+    assert [item.identifier for item in formats] == ["hd"]
+
+
+async def test_facebook_metadata_prefers_ytdlp_when_enabled() -> None:
+    provider = FacebookProvider(
+        GUARD,
+        FakeInspector(),
+        facebook_capabilities(
+            metadata_enabled=True,
+            oauth_configured=False,
+            download_enabled=True,
+        ),
+        acquisition=FakeMetadataAcquisition(),
+    )
+    metadata = await provider.inspect_metadata("https://www.facebook.com/watch?v=123456789")
+    assert metadata.source == "yt_dlp"
+    assert metadata.title == "yt-dlp title"
+    assert metadata.author == "yt-dlp author"
+    assert metadata.duration_seconds == 12
 
 
 async def test_metadata_inspection_returns_metadata() -> None:

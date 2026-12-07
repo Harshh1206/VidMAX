@@ -13,7 +13,7 @@ from app.processing.base import Operation, ProcessingRequest
 from app.processing.ffmpeg import LocalFFmpegAdapter
 from app.processing.media import FFprobeValidator, MediaInfo, MediaStream
 from app.processing.service import MediaProcessingService
-from app.processing.streams import StreamCandidate, select_streams
+from app.processing.streams import StreamCandidate, select_audio, select_streams
 from app.providers.acquisition import PytubefixAcquisitionAdapter
 from app.providers.base import CapabilityStatus
 from app.providers.youtube import youtube_capabilities
@@ -61,6 +61,20 @@ def test_stream_selection_prefers_requested_quality_and_compatible_container() -
     assert selection.video.identifier == "3"
     assert selection.audio.identifier == "5"
     assert selection.quality == "720p"
+
+
+def test_audio_selection_prefers_highest_bitrate_compatible_stream() -> None:
+    candidates = [
+        StreamCandidate("1", "audio", "webm", "opus", bitrate_kbps=160),
+        StreamCandidate("2", "audio", "m4a", "mp4a", bitrate_kbps=128),
+        StreamCandidate("3", "audio", "m4a", "mp4a", bitrate_kbps=192),
+    ]
+    assert select_audio(candidates).identifier == "3"
+
+
+def test_audio_selection_rejects_missing_streams() -> None:
+    with pytest.raises(ProcessingError, match="No audio stream"):
+        select_audio([StreamCandidate("1", "video", "mp4", "h264", 1920, 1080)])
 
 
 def test_stream_selection_rejects_missing_streams() -> None:

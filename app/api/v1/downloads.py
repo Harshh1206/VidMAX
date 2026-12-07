@@ -46,7 +46,9 @@ async def create_download(
                 basis=payload.authorization.basis,
                 reference=payload.authorization.reference,
             ),
+            quality=None,
             format_id=payload.format_id,
+            target_format=payload.target_format,
         ),
         adapter,
     )
